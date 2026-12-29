@@ -1,0 +1,16 @@
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+.turbo/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+.vscode-test/
+*.vsix
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

@@ -1,0 +1,17 @@
+{
+  "name": "@bugbanter/configuration",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BugBanter workspace package: configuration",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "yaml": "^2.9.1",
+    "zod": "^4.6.7"
+  }
+}

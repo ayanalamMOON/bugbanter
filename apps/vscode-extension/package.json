@@ -1,0 +1,58 @@
+{
+  "name": "@bugbanter/vscode-extension",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "BugBanter workspace package: vscode-extension",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "lint": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@types/vscode": "^1.97.0"
+  },
+  "displayName": "BugBanter",
+  "publisher": "bugbanter",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "bugbanter.explainLast",
+        "title": "BugBanter: Explain Last Diagnostic"
+      },
+      {
+        "command": "bugbanter.openPanel",
+        "title": "BugBanter: Open Roast Panel"
+      }
+    ],
+    "configuration": {
+      "title": "BugBanter",
+      "properties": {
+        "bugbanter.enabled": {
+          "type": "boolean",
+          "default": true
+        },
+        "bugbanter.personality": {
+          "type": "string",
+          "default": "professor"
+        },
+        "bugbanter.roastLevel": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 3
+        }
+      }
+    }
+  }
+}
