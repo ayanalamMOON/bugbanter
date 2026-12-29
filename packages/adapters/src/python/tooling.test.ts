@@ -129,15 +129,32 @@ describe("Python tooling diagnostics", () => {
   });
 
   it("recognizes pip and uv dependency resolution failures", () => {
-    const text = [
-      "ERROR: Could not find a version that satisfies the requirement imaginary-lib>=99",
-      "ERROR: No matching distribution found for another-lib>=2",
-      "ResolutionImpossible: conflicting dependencies",
-    ].join("\n");
-    const events = parsePythonToolDiagnostics(input(text, "pip"), context);
+    const missingVersion = parsePythonToolDiagnostics(
+      input(
+        "ERROR: Could not find a version that satisfies the requirement imaginary-lib>=99",
+        "pip",
+      ),
+      context,
+    );
+    const missingDistribution = parsePythonToolDiagnostics(
+      input(
+        "ERROR: No matching distribution found for another-lib>=2",
+        "pip",
+      ),
+      context,
+    );
+    const resolverConflict = parsePythonToolDiagnostics(
+      input("ResolutionImpossible: conflicting dependencies", "uv"),
+      context,
+    );
 
-    expect(events).toHaveLength(3);
-    expect(events.every((event) => event.category === "missing-dependency")).toBe(true);
+    for (const events of [missingVersion, missingDistribution, resolverConflict]) {
+      expect(events).toHaveLength(1);
+      expect(events[0]?.category).toBe("missing-dependency");
+    }
+    expect(missingVersion[0]?.original.code).toBe("PYTHON_PACKAGE_NOT_RESOLVABLE");
+    expect(missingDistribution[0]?.original.code).toBe("PYTHON_PACKAGE_NOT_RESOLVABLE");
+    expect(resolverConflict[0]?.original.code).toBe("PYTHON_DEPENDENCY_CONFLICT");
   });
 
   it("parses Ruff's default multi-line full output format", () => {
