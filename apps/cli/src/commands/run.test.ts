@@ -71,6 +71,57 @@ describe("bugbanter run command", () => {
     expect(json.response.personality).toBe("professor");
   });
 
+  it("analyzes Pytest output from a Python wrapper and uses the test-runner tool identity", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const pytestSummary = "FAILED tests/test_api.py::test_create_user - AssertionError: expected 201, got 500";
+
+    const code = await executeRunCommand(
+      process.execPath,
+      ["-e", `process.stderr.write(${JSON.stringify(pytestSummary)}); process.exit(1);`],
+      {
+        stdout: stdout.stream,
+        stderr: stderr.stream,
+        stdin: null,
+        language: "python",
+        configPath: "/tmp/bugbanter-m2-pytest-config.yaml",
+      },
+    );
+
+    expect(code).toBe(1);
+    expect(stderr.getText()).toContain("[BugBanter] test-failure");
+  });
+
+  it("analyzes Python diagnostics written to stdout while preserving the stream", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const diagnostic = [
+      "F401 [*] `json` imported but unused",
+      " --> src/app.py:1:8",
+      "  |",
+      "1 | import json",
+      "  |        ^^^^",
+    ].join("\\n");
+
+    const code = await executeRunCommand(
+      process.execPath,
+      ["-e", `process.stdout.write(${JSON.stringify(diagnostic)}); process.exit(1);`],
+      {
+        stdout: stdout.stream,
+        stderr: stderr.stream,
+        stdin: null,
+        language: "python",
+        deterministic: true,
+        configPath: "/tmp/bugbanter-m2-no-config.yaml",
+      },
+    );
+
+    expect(code).toBe(1);
+    expect(stdout.getText()).toContain("F401");
+    expect(stderr.getText()).toContain("[BugBanter] logic");
+    expect(stderr.getText()).toContain("Pythonic Pragmatist");
+  });
+
   it("does not misclassify a real command that exits with code 127", async () => {
     const stdout = createMemoryWriter();
     const stderr = createMemoryWriter();
@@ -120,6 +171,35 @@ describe("bugbanter run command", () => {
     expect(stderr.getText()).toContain("test-runtime");
   });
 
+  it("uses the Python adapter and Pythonic developer archetype in the run pipeline", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const pythonTraceback = [
+      "Traceback (most recent call last):",
+      '  File "demo.py", line 3, in main',
+      "    total = 10 / count",
+      "ZeroDivisionError: division by zero",
+    ].join("\\n");
+
+    const code = await executeRunCommand(
+      process.execPath,
+      ["-e", `process.stderr.write(${JSON.stringify(pythonTraceback)}); process.exit(1);`],
+      {
+        stdout: stdout.stream,
+        stderr: stderr.stream,
+        stdin: null,
+        language: "python",
+        deterministic: true,
+        configPath: "/tmp/bugbanter-milestone2-missing-config.yaml",
+      },
+    );
+
+    expect(code).toBe(1);
+    expect(stderr.getText()).toContain("[BugBanter] runtime-exception");
+    expect(stderr.getText()).toContain("The Pythonic Pragmatist");
+    expect(stderr.getText()).toContain("ZeroDivisionError");
+  });
+
   it("streams large output while keeping stderr capture bounded", async () => {
     const stdout = createMemoryWriter();
     const stderr = createMemoryWriter();
@@ -132,12 +212,15 @@ describe("bugbanter run command", () => {
       stdin: null,
       stdout: stdout.stream,
       stderr: stderr.stream,
+      maxCapturedStdoutBytes: 2048,
       maxCapturedStderrBytes: 1024,
     });
 
     expect(result.exitCode).toBe(0);
     expect(stdout.getText()).toHaveLength(200000);
     expect(stderr.getText()).toHaveLength(200000);
+    expect(result.capturedStdout).toHaveLength(2048);
+    expect(result.stdoutTruncated).toBe(true);
     expect(result.capturedStderr).toHaveLength(1024);
     expect(result.stderrTruncated).toBe(true);
   });
@@ -209,6 +292,8 @@ describe("bugbanter run command", () => {
         format: "terminal",
         quiet: true,
         color: false,
+        language: "python",
+        archetype: "ownership-coach",
       }),
     ).toMatchObject({
       personality: "mentor",

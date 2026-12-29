@@ -1,5 +1,10 @@
 import type { DiagnosticEvent } from "@bugbanter/diagnostic-schema";
 
+import {
+  resolveDeveloperPersona,
+  type DeveloperArchetypeId,
+  type LanguageId,
+} from "./archetypes.js";
 import { RepetitionTracker } from "./repetition.js";
 import { selectTemplate } from "./template-selector.js";
 import {
@@ -16,6 +21,8 @@ export interface PersonalityRenderOptions {
   readonly roastLevel?: RoastLevel;
   readonly locale?: string;
   readonly deterministic?: boolean;
+  readonly language?: LanguageId;
+  readonly archetype?: DeveloperArchetypeId;
 }
 
 export interface RenderedPersonalityResponse {
@@ -27,6 +34,11 @@ export interface RenderedPersonalityResponse {
   readonly templateId?: string;
   readonly banter?: string;
   readonly explanation: string;
+  readonly language?: LanguageId;
+  readonly developerArchetype?: DeveloperArchetypeId;
+  readonly archetypeName?: string;
+  readonly debuggingApproach?: string;
+  readonly debuggingFocus?: readonly string[];
 }
 
 function sanitizeValue(value: string): string {
@@ -78,10 +90,28 @@ export class PersonalityEngine {
     event: DiagnosticEvent,
     options: PersonalityRenderOptions = {},
   ): RenderedPersonalityResponse {
-    const personality = options.personality ?? "sarcastic";
-    const requestedRoastLevel = options.roastLevel ?? 1;
+    const languagePersona = options.language
+      ? resolveDeveloperPersona(options.language, {
+          archetype: options.archetype,
+          personality: options.personality,
+          roastLevel: options.roastLevel,
+        })
+      : undefined;
+    const personality =
+      options.personality ?? languagePersona?.personality ?? "sarcastic";
+    const requestedRoastLevel =
+      options.roastLevel ?? languagePersona?.roastLevel ?? 1;
     const tone = resolveEffectiveRoastLevel(requestedRoastLevel, event);
     const explanation = buildAuthoritativeExplanation(event);
+    const personaMetadata = languagePersona
+      ? {
+          language: languagePersona.language,
+          developerArchetype: languagePersona.id,
+          archetypeName: languagePersona.name,
+          debuggingApproach: languagePersona.debuggingApproach,
+          debuggingFocus: languagePersona.debuggingFocus,
+        }
+      : {};
 
     if (tone.effectiveRoastLevel === 0) {
       return {
@@ -91,6 +121,7 @@ export class PersonalityEngine {
         downgraded: tone.downgraded,
         downgradeReason: tone.reason,
         explanation,
+        ...personaMetadata,
       };
     }
 
@@ -117,6 +148,7 @@ export class PersonalityEngine {
         downgraded: tone.downgraded,
         downgradeReason: tone.reason,
         explanation,
+        ...personaMetadata,
       };
     }
 
@@ -130,6 +162,7 @@ export class PersonalityEngine {
       templateId: selected.id,
       banter: interpolateTemplate(selected.template, variables),
       explanation,
+      ...personaMetadata,
     };
   }
 }

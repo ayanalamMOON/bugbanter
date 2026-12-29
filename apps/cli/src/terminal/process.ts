@@ -11,6 +11,7 @@ export interface SupervisedProcessOptions {
   readonly stdin?: NodeJS.ReadableStream | null;
   readonly stdout?: NodeJS.WritableStream;
   readonly stderr?: NodeJS.WritableStream;
+  readonly maxCapturedStdoutBytes?: number;
   readonly maxCapturedStderrBytes?: number;
   readonly interactive?: boolean;
   readonly abortSignal?: AbortSignal;
@@ -19,6 +20,8 @@ export interface SupervisedProcessOptions {
 export interface SupervisedProcessResult {
   readonly exitCode: number | null;
   readonly signal: NodeJS.Signals | null;
+  readonly capturedStdout: string;
+  readonly stdoutTruncated: boolean;
   readonly capturedStderr: string;
   readonly stderrTruncated: boolean;
   readonly interactive: boolean;
@@ -64,6 +67,7 @@ export function runSupervisedProcess(
   const stdoutTarget = options.stdout ?? process.stdout;
   const stderrTarget = options.stderr ?? process.stderr;
   const stdinSource = options.stdin === undefined ? process.stdin : options.stdin;
+  const stdoutCollector = new BoundedTextCollector(options.maxCapturedStdoutBytes);
   const stderrCollector = new BoundedTextCollector(options.maxCapturedStderrBytes);
 
   // Observed mode is the default even in a TTY: stdout/stderr must remain
@@ -89,6 +93,8 @@ export function runSupervisedProcess(
     return Promise.resolve({
       exitCode: 1,
       signal: null,
+      capturedStdout: "",
+      stdoutTruncated: false,
       capturedStderr: "",
       stderrTruncated: false,
       interactive,
@@ -175,6 +181,8 @@ export function runSupervisedProcess(
       resolve({
         exitCode,
         signal,
+        capturedStdout: stdoutCollector.toString(),
+        stdoutTruncated: stdoutCollector.isTruncated(),
         capturedStderr: stderrCollector.toString(),
         stderrTruncated: stderrCollector.isTruncated(),
         interactive,
@@ -200,6 +208,9 @@ export function runSupervisedProcess(
       }
 
       if (child.stdout) {
+        child.stdout.on("data", (chunk: Buffer | string) => {
+          stdoutCollector.append(chunk);
+        });
         // Readable.pipe handles pause/resume when the destination applies backpressure.
         child.stdout.pipe(stdoutTarget, { end: false });
       }

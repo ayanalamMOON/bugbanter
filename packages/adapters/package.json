@@ -10,6 +10,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./python": {
+      "types": "./dist/python/index.d.ts",
+      "import": "./dist/python/index.js"
     }
   },
   "scripts": {
