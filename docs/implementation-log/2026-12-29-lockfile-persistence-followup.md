@@ -43,16 +43,27 @@ Close the reproducibility gap recorded during Milestone 1. The CI workflow previ
 - The workflow resolves or validates one lockfile and publishes it as an artifact for all four matrix targets, ensuring that all jobs in one run install identical dependency versions.
 - A future dependency-manifest change must update `pnpm-lock.yaml` explicitly; frozen validation intentionally fails rather than silently resolving new versions.
 
-## 6. Validation status
+## 6. Validation executed
 
-- **Lockfile generation/validation step:** passed in workflow run #26.
-- **Lockfile commit step:** passed; verified the new `pnpm-lock.yaml` on the PR branch (70,977 bytes).
-- **Frozen matrix install:** included in the original run's four verification jobs and will be rerun against the committed PR head.
-- **Bot-triggered run:** GitHub marked the run started by the workflow's own `GITHUB_TOKEN` commit as `action_required`. GitHub suppresses automatically chained workflow runs from such token pushes. A repository-authored PR-head commit is being used to trigger a normal PR validation run against the committed lockfile.
+**GitHub Actions:** [PR #9 CI run #29](https://github.com/ayanalamMOON/bugbanter/actions/runs/52454718444)  
+**Commit tested:** `c77f5fb7c74b44351872b90f3de7136ccd3ff4db`  
+**Overall conclusion:** `success`
 
-No full matrix pass is claimed for the committed-lockfile PR head until the follow-up PR run completes.
+- The resolver found the committed `pnpm-lock.yaml` and passed `pnpm install --lockfile-only --frozen-lockfile`.
+- The lockfile artifact was consumed by all matrix jobs.
+- Every matrix target passed frozen installation, lint, typecheck, tests and build.
+
+| Matrix target | Frozen install | Lint | Typecheck | Tests | Build |
+|---|---|---|---|---|---|
+| Node 22 / Ubuntu | Passed | Passed | Passed | Passed | Passed |
+| Node 24 / Ubuntu | Passed | Passed | Passed | Passed | Passed |
+| Node 22 / Windows | Passed | Passed | Passed | Passed | Passed |
+| Node 24 / Windows | Passed | Passed | Passed | Passed | Passed |
+
+The bot-created commit did not chain a new workflow run because GitHub suppresses automatic workflows triggered by its own `GITHUB_TOKEN` push. A repository-authored documentation commit triggered the final PR-head run above. The resulting run validated the committed lockfile, not just a transient resolution.
 
 ## 7. Follow-up
 
-- [ ] Confirm the new PR-head workflow validates the committed lock with `--frozen-lockfile`.
-- [ ] Merge PR #9 after that validation succeeds.
+- [x] Commit `pnpm-lock.yaml` to the PR branch.
+- [x] Validate the committed lock with `--frozen-lockfile`.
+- [ ] Merge PR #9 after review.
