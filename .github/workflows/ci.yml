@@ -19,9 +19,13 @@ jobs:
   resolve-lockfile:
     name: Resolve workspace lockfile
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref || github.ref }}
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -33,8 +37,28 @@ jobs:
         with:
           node-version: 22
 
-      - name: Generate the initial workspace lockfile
-        run: pnpm install --lockfile-only --no-frozen-lockfile
+      - name: Resolve or validate the workspace lockfile
+        shell: bash
+        run: |
+          if [ -f pnpm-lock.yaml ]; then
+            pnpm install --lockfile-only --frozen-lockfile
+          else
+            pnpm install --lockfile-only --no-frozen-lockfile
+          fi
+
+      - name: Commit the initial lockfile to same-repository PR branches
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          PR_BRANCH: ${{ github.event.pull_request.head.ref }}
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pnpm-lock.yaml
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: commit reproducible pnpm lockfile"
+            git push origin "HEAD:${PR_BRANCH}"
+          fi
 
       - name: Publish resolved lockfile for the verification matrix
         if: always()
@@ -49,6 +73,8 @@ jobs:
     name: Verify (Node ${{ matrix.node }}, ${{ matrix.os }})
     needs: resolve-lockfile
     runs-on: ${{ matrix.os }}
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
