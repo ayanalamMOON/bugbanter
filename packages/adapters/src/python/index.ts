@@ -58,11 +58,12 @@ export const pythonDiagnosticAdapter: DiagnosticAdapterContract = {
     }
 
     const tool = inferPythonTool(input);
+    // In a Python-language run, unknown stderr/stdout can still contain a
+    // regular traceback that the runtime parser can handle. Matching on a
+    // known tool lets the parser decide whether that output is actionable.
     return (
       hasPythonToolDiagnosticSignature(input.text) ||
-      (tool === "unittest" && /^\s*(?:FAIL|ERROR):\s+/m.test(input.text)) ||
-      (tool === "pytest" && /^\s*(?:FAILED|ERROR)\s+.+/m.test(input.text)) ||
-      (tool === "pylint" && /"message-id"\s*:|"symbol"\s*:/m.test(input.text))
+      tool !== undefined
     );
   },
 

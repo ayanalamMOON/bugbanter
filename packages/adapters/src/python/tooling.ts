@@ -32,6 +32,36 @@ function basename(value: string): string {
 }
 
 export function inferPythonTool(input: AdapterInput): PythonTool | undefined {
+  const normalizedText = stripPythonTerminalEscapes(input.text);
+
+  // Diagnostic output can identify a wrapped tool even when its parent command
+  // is a generic runtime such as node, uv, or a task runner.
+  if (/^\s*(?:FAILED|ERROR)\s+.+?::/m.test(normalizedText) ||
+      /^\s*ERROR\s+collecting\s+/m.test(normalizedText)) {
+    return "pytest";
+  }
+  if (/^\s*(?:FAIL|ERROR):\s+/m.test(normalizedText)) {
+    return "unittest";
+  }
+  if (/"generalDiagnostics"\s*:/m.test(normalizedText) ||
+      /^.+?\.py:\d+:\d+\s+-\s+(?:error|warning|information):/m.test(normalizedText)) {
+    return "pyright";
+  }
+  if (/"message-id"\s*:|"symbol"\s*:/m.test(normalizedText)) {
+    return "pylint";
+  }
+  if (/^(?:[A-Z][A-Z0-9]*?\d{2,4})(?:\s+\[[^\]]+\])?\s+.+\n\s*-->\s+.+?:\d+:\d+/m.test(normalizedText) ||
+      /^.+?\.pyi?:\d+:\d+:\s+[A-Z][A-Z0-9]*?\d{2,4}\s+/m.test(normalizedText) ||
+      /"filename"\s*:/m.test(normalizedText)) {
+    return "ruff";
+  }
+  if (/^.+?\.pyi?:\d+:\s*(?:error|warning|note):.*\[[\w-]+\]/m.test(normalizedText)) {
+    return "mypy";
+  }
+  if (/(?:Could not find a version that satisfies the requirement|No matching distribution found for|ResolutionImpossible)/i.test(normalizedText)) {
+    return "pip";
+  }
+
   const args = (input.args ?? []).map((arg) => basename(arg));
   const specificTools = [
     "pytest", "unittest", "ruff", "flake8", "pylint", "mypy", "pyright",
@@ -211,14 +241,14 @@ function parseRuffFullDiagnostics(
 ): ToolDiagnosticMatch[] {
   const matches: ToolDiagnosticMatch[] = [];
   for (let index = 0; index < lines.length; index += 1) {
-    const header = (lines[index] ?? "").match(/^\s*([A-Z][A-Z0-9]{1,8}\d{2,4})(?:\s+\[[^\]]+\])?\s+(.+)$/);
+    const header = (lines[index] ?? "").match(/^\s*([A-Z][A-Z0-9]*?\d{2,4})(?:\s+\[[^\]]+\])?\s+(.+)$/);
     if (!header) {
       continue;
     }
 
     let location: DiagnosticLocation | undefined;
     for (let offset = 1; offset <= 6 && index + offset < lines.length; offset += 1) {
-      const position = (lines[index + offset] ?? "").match(/^\s*-->\s+(.+?\.py):(\d+):(\d+)\s*$/);
+      const position = (lines[index + offset] ?? "").match(/^\s*-->\s+(.+?):(\d+):(\d+)\s*$/);
       if (position) {
         location = {
           file: position[1],
@@ -227,7 +257,7 @@ function parseRuffFullDiagnostics(
         };
         break;
       }
-      if (/^[A-Z][A-Z0-9]{1,8}\d{2,4}\s+/.test((lines[index + offset] ?? "").trim())) {
+      if (/^[A-Z][A-Z0-9]*?\d{2,4}\s+/.test((lines[index + offset] ?? "").trim())) {
         break;
       }
     }
@@ -580,7 +610,9 @@ export function parsePythonToolDiagnostics(
   if (tool === "python" && fatalLine) {
     const fatal = fatalLine.match(/Fatal Python error:\s*(.+)/);
     const frames = lines
-      .map((line) => line.match(/^\s*File ["'](.+?)["'], line (\d+)/))
+      .map((line) =>
+        line.trimStart().match(/^File ["'](.+?)["'], line (\d+)(?:\s+in\s+.+)?$/),
+      )
       .filter((match): match is RegExpMatchArray => match !== null);
     const lastFrame = frames.at(-1);
     return [

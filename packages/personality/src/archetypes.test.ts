@@ -57,7 +57,7 @@ describe("inferLanguageFromCommand", () => {
     ["uv", ["run", "python", "app.py"], "python"],
     ["pytest", ["tests/"], "python"],
     ["node", ["server.js"], "javascript"],
-    ["bun", ["src/index.ts"], "javascript"],
+    ["bun", ["src/index.ts"], "typescript"],
     ["npm", ["exec", "tsx", "src/index.ts"], "typescript"],
     ["tsc", ["--noEmit"], "typescript"],
     ["java", ["Main"], "java"],
