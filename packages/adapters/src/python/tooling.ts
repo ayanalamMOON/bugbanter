@@ -40,6 +40,14 @@ export function inferPythonTool(input: AdapterInput): PythonTool | undefined {
       /^\s*ERROR\s+collecting\s+/m.test(normalizedText)) {
     return "pytest";
   }
+  if (/(?:Could not find a version that satisfies the requirement|No matching distribution found for|ResolutionImpossible)/i.test(normalizedText)) {
+    const commandTokens = [
+      input.toolName ?? "",
+      input.command ?? "",
+      ...(input.args ?? []),
+    ].map((candidate) => basename(candidate.trim().split(/\s+/)[0] ?? ""));
+    return commandTokens.includes("uv") ? "uv" : "pip";
+  }
   if (/^\s*(?:FAIL|ERROR):\s+/m.test(normalizedText)) {
     return "unittest";
   }
@@ -58,10 +66,6 @@ export function inferPythonTool(input: AdapterInput): PythonTool | undefined {
   if (/^.+?\.pyi?:\d+:\s*(?:error|warning|note):.*\[[\w-]+\]/m.test(normalizedText)) {
     return "mypy";
   }
-  if (/(?:Could not find a version that satisfies the requirement|No matching distribution found for|ResolutionImpossible)/i.test(normalizedText)) {
-    return "pip";
-  }
-
   const args = (input.args ?? []).map((arg) => basename(arg));
   const specificTools = [
     "pytest", "unittest", "ruff", "flake8", "pylint", "mypy", "pyright",
