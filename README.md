@@ -64,7 +64,7 @@ flowchart LR
 ### Stage-by-Stage Flow
 
 1. **Process supervision (`@bugbanter/cli`)**
-   Spawns executables directly with `shell: false` and separate argument arrays. `stdout` and `stderr` stream straight through in real time, `stdin` and `SIGINT`/`SIGTERM` signals are forwarded, non-interactive POSIX commands run in a dedicated process group, Windows termination uses `taskkill /T`, and a bounded buffer (64 KiB cap) retains stderr only for post-exit diagnostic inspection. Output streams use `pipe()` so writable backpressure pauses the child stream instead of accumulating unbounded chunks. Interactive TTY sessions inherit the terminal.
+   Spawns executables directly with `shell: false` and separate argument arrays. `stdout` and `stderr` stream straight through in real time, `stdin` and `SIGINT`/`SIGTERM` signals are forwarded, non-interactive POSIX commands run in a dedicated process group, Windows termination uses `taskkill /T`, and a bounded buffer (64 KiB cap) retains stderr only for post-exit diagnostic inspection. Output streams use `pipe()` so writable backpressure pauses the child stream instead of accumulating unbounded chunks. By default, even from a TTY, stdout/stderr remain piped and observable while stdin is forwarded. Use `--interactive` for full terminal inheritance by TUI programs; in that mode output is not captured for diagnostic analysis.
 2. **Adapter detection and parsing (`@bugbanter/adapters`)**
    Registered adapters inspect the captured output and process context (command, exit code, signal, stream). Where available, adapters prefer native structured formats (compiler APIs, LSP, SARIF, JSON, ASTs) over narrow, tested text parsers.
 3. **Canonical schema validation (`@bugbanter/diagnostic-schema`)**
@@ -199,7 +199,7 @@ bugbanter run [options] <command> [args...]
 | `--format <format>` | `terminal` | Output format: `terminal` or `json`. |
 | `--quiet` | `false` | Suppress banter and print authoritative explanations only. |
 | `--no-color` | auto | Disable ANSI styling in terminal diagnostic output (also respects `NO_COLOR` and non-TTY streams). |
-| `--deterministic` | `false` | Select templates deterministically from the diagnostic fingerprint. |
+| `--deterministic` | `false` | Select templates deterministically from the diagnostic fingerprint. |\n| `--interactive` | `false` | Inherit the terminal for full-screen TUI programs; disables post-process diagnostic capture. |
 
 ### Examples
 

@@ -44,6 +44,7 @@ export interface ParsedRunCliOptions {
   readonly quiet: boolean;
   readonly color: boolean;
   readonly deterministic: boolean;
+  readonly interactive: boolean;
 }
 
 export function parseRunCliOptions(raw: {
@@ -53,6 +54,7 @@ export function parseRunCliOptions(raw: {
   quiet?: boolean;
   color?: boolean;
   deterministic?: boolean;
+  interactive?: boolean;
 }): ParsedRunCliOptions {
   const personalityResult = PersonalityIdSchema.safeParse(
     raw.personality ?? "sarcastic",
@@ -88,6 +90,7 @@ export function parseRunCliOptions(raw: {
     quiet: Boolean(raw.quiet),
     color,
     deterministic: Boolean(raw.deterministic),
+    interactive: Boolean(raw.interactive),
   };
 }
 
@@ -113,7 +116,7 @@ export async function executeRunCommand(
     stdout: options.stdout,
     stderr,
     abortSignal: options.abortSignal,
-    interactive: options.interactive,
+    interactive: options.interactive ?? false,
   });
 
   if (result.ioError && !result.spawnError) {

@@ -66,14 +66,10 @@ export function runSupervisedProcess(
   const stdinSource = options.stdin === undefined ? process.stdin : options.stdin;
   const stderrCollector = new BoundedTextCollector(options.maxCapturedStderrBytes);
 
-  const interactive =
-    options.interactive ??
-    Boolean(
-      stdinSource === process.stdin &&
-        process.stdin.isTTY &&
-        stdoutTarget === process.stdout &&
-        stderrTarget === process.stderr,
-    );
+  // Observed mode is the default even in a TTY: stdout/stderr must remain
+  // observable so diagnostics can be parsed. Full TTY inheritance is opt-in
+  // for interactive TUIs that require terminal control sequences.
+  const interactive = options.interactive ?? false;
 
   let child: ChildProcess;
   try {

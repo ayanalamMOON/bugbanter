@@ -150,13 +150,15 @@ describe("bugbanter run command", () => {
       command: process.execPath,
       args: [
         "-e",
-        "let value=''; process.stdin.setEncoding('utf8'); process.stdin.on('data', chunk => value += chunk); process.stdin.on('end', () => process.stdout.write(value));",
+        "let value=''; process.stdin.setEncoding('utf8'); process.stdin.on('data', chunk => value += chunk); process.stdin.on('end', () => { process.stdout.write(value); process.stderr.write('captured diagnostic'); });",
       ],
       stdin: input,
       stdout: stdout.stream,
       stderr: stderr.stream,
     });
     expect(stdinResult.exitCode).toBe(0);
+    expect(stdinResult.interactive).toBe(false);
+    expect(stdinResult.capturedStderr).toBe("captured diagnostic");
     expect(stdout.getText()).toBe("input-data");
 
     const argumentOutput = createMemoryWriter();
@@ -214,6 +216,9 @@ describe("bugbanter run command", () => {
       format: "terminal",
       quiet: true,
       color: false,
+      interactive: false,
     });
+
+    expect(parseRunCliOptions({ interactive: true }).interactive).toBe(true);
   });
 });
