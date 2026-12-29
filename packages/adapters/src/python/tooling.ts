@@ -241,14 +241,14 @@ function parseRuffFullDiagnostics(
 ): ToolDiagnosticMatch[] {
   const matches: ToolDiagnosticMatch[] = [];
   for (let index = 0; index < lines.length; index += 1) {
-    const header = (lines[index] ?? "").match(/^\s*([A-Z][A-Z0-9]*?\d{2,4})(?:\s+\[[^\]]+\])?\s+(.+)$/);
+    const header = (lines[index] ?? "").match(/^\s*([A-Z]{1,4}\d{2,4})(?:\s+\[[^\]]+\])?\s+(.+)$/);
     if (!header) {
       continue;
     }
 
     let location: DiagnosticLocation | undefined;
     for (let offset = 1; offset <= 6 && index + offset < lines.length; offset += 1) {
-      const position = (lines[index + offset] ?? "").match(/^\s*-->\s+(.+?):(\d+):(\d+)\s*$/);
+      const position = (lines[index + offset] ?? "").match(/-->\s+(.+):(\d+):(\d+)/);
       if (position) {
         location = {
           file: position[1],
@@ -257,7 +257,7 @@ function parseRuffFullDiagnostics(
         };
         break;
       }
-      if (/^[A-Z][A-Z0-9]*?\d{2,4}\s+/.test((lines[index + offset] ?? "").trim())) {
+      if (/^[A-Z]{1,4}\d{2,4}\s+/.test((lines[index + offset] ?? "").trim())) {
         break;
       }
     }
@@ -611,7 +611,7 @@ export function parsePythonToolDiagnostics(
     const fatal = fatalLine.match(/Fatal Python error:\s*(.+)/);
     const frames = lines
       .map((line) =>
-        line.trimStart().match(/^File ["'](.+?)["'], line (\d+)(?:\s+in\s+.+)?$/),
+        line.match(/File ["'](.+?)["'], line (\d+)/),
       )
       .filter((match): match is RegExpMatchArray => match !== null);
     const lastFrame = frames.at(-1);

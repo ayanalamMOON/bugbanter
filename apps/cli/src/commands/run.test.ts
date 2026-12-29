@@ -101,7 +101,7 @@ describe("bugbanter run command", () => {
       "  |",
       "1 | import json",
       "  |        ^^^^",
-    ].join("\\n");
+    ].join("\n");
 
     const code = await executeRunCommand(
       process.execPath,
@@ -179,7 +179,7 @@ describe("bugbanter run command", () => {
       '  File "demo.py", line 3, in main',
       "    total = 10 / count",
       "ZeroDivisionError: division by zero",
-    ].join("\\n");
+    ].join("\n");
 
     const code = await executeRunCommand(
       process.execPath,

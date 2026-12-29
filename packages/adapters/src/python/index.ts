@@ -63,7 +63,9 @@ export const pythonDiagnosticAdapter: DiagnosticAdapterContract = {
     // known tool lets the parser decide whether that output is actionable.
     return (
       hasPythonToolDiagnosticSignature(input.text) ||
-      tool !== undefined
+      (tool === "unittest" && /^\s*(?:FAIL|ERROR):\s+/m.test(input.text)) ||
+      (tool === "pytest" && /^\s*(?:FAILED|ERROR)\s+.+/m.test(input.text)) ||
+      (tool === "pylint" && /"message-id"\s*:|"symbol"\s*:/m.test(input.text))
     );
   },
 

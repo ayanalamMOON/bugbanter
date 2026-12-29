@@ -149,7 +149,7 @@ describe("Python tooling diagnostics", () => {
       "  |        ^^^^",
       "  |",
       "help: Remove unused import: `json`",
-    ].join("\\n");
+    ].join("\n");
     const events = parsePythonToolDiagnostics(input(text, "ruff"), context);
 
     expect(events).toHaveLength(1);
@@ -253,7 +253,7 @@ describe("Python tooling diagnostics", () => {
           "Fatal Python error: Segmentation fault",
           "Current thread 0x00001234 (most recent call first):",
           '  File "native_bridge.py", line 44 in invoke',
-        ].join("\\n"),
+        ].join("\n"),
         "python",
       ),
       context,
