@@ -134,11 +134,15 @@ export function setLanguagePersonaConfig(
   profile: LanguagePersonaConfig,
 ): BugBanterUserConfig {
   const validatedProfile = LanguagePersonaConfigSchema.parse(profile);
+  const existingProfile = config.languages[language] ?? {};
   return BugBanterUserConfigSchema.parse({
     ...config,
     languages: {
       ...config.languages,
-      [language]: validatedProfile,
+      [language]: {
+        ...existingProfile,
+        ...validatedProfile,
+      },
     },
   });
 }

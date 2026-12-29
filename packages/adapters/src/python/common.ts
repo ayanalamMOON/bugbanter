@@ -84,7 +84,7 @@ export function categoryForPythonException(
   if (/^(?:NameError|UnboundLocalError)$/.test(type)) {
     return "undefined-symbol";
   }
-  if (/^(?:TypeError)$/.test(type)) {
+  if (/^(?:TypeError|AttributeError)$/.test(type)) {
     return "type-mismatch";
   }
   if (type === "AssertionError") {

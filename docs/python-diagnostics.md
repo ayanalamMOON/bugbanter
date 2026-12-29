@@ -44,6 +44,8 @@ A standard Python traceback contributes every frame, not only the final exceptio
 
 SyntaxError and related parser exceptions may include a code line and a caret or tilde span. The adapter converts that visible span into one-based columns. The caret is a parser location, not an assertion that the root cause is always exactly at that character. The suggestion also asks the developer to inspect the statement immediately before it.
 
+The parser also recognizes standalone compile-time output such as `python -m py_compile` or `python -m compileall`, where CPython prints a `File "...", line N` frame and a `SyntaxError` / `IndentationError` / `TabError` without a `Traceback (most recent call last)` header. These records are only promoted when the source frame and syntax exception evidence are both present; unrelated text containing the word "SyntaxError" is not enough.
+
 The parser recognises:
 - CPython File frames with line numbers and optional function names.
 - IPython Cell In[n] frames.

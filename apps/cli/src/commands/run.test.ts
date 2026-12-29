@@ -134,6 +134,34 @@ describe("bugbanter run command", () => {
     expect(stderr.getText()).toBe("");
   });
 
+  it("writes adapter failures with a real line ending", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const failingAdapter: DiagnosticAdapterContract = {
+      id: "test-failing-adapter",
+      sourceKind: "runtime",
+      supportedTools: ["node"],
+      detect: () => {
+        throw new Error("synthetic detector failure");
+      },
+      parse: () => [],
+    };
+
+    await executeRunCommand(
+      process.execPath,
+      ["-e", "process.stderr.write('DIAGNOSTIC_MARKER')"],
+      {
+        stdout: stdout.stream,
+        stderr: stderr.stream,
+        stdin: null,
+        adapters: [failingAdapter],
+      },
+    );
+
+    expect(stderr.getText()).toContain("synthetic detector failure\n");
+    expect(stderr.getText()).not.toContain("synthetic detector failure\\n");
+  });
+
   it("uses adapters supplied by the caller in the real CLI execution path", async () => {
     const stdout = createMemoryWriter();
     const stderr = createMemoryWriter();

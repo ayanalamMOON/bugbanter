@@ -254,11 +254,11 @@ This table reflects what actually exists in source code today versus what remain
 | CLI process supervisor | `@bugbanter/cli` | Partial | `bugbanter run`, language inference, persona overrides, injected adapters, bounded stdout/stderr capture, cancellation and process-tree termination |
 | Additional language parsers | `@bugbanter/adapters` | Planned | JavaScript/TypeScript, Java, Rust, C/C++, Go and additional ecosystems; the JS/TS, Java and Rust persona defaults are ready |
 | Rule engine & intelligence | `@bugbanter/rules`, `@bugbanter/intelligence` | Planned | Deterministic rules, AST/scope context, typo analysis |
-| Configuration & storage | `@bugbanter/configuration`, `@bugbanter/storage` | Planned | User/project config and opt-in local SQLite history |
+| Configuration & storage | `@bugbanter/configuration`, `@bugbanter/storage` | Partial | Versioned user-level YAML persona preferences with atomic writes; project config and opt-in local SQLite history remain planned |
 | Shell hooks | `@bugbanter/shell-integrations` | Planned | Opt-in, reversible Bash, zsh, fish, and PowerShell hooks |
 | VS Code extension & daemon | `apps/vscode-extension`, `apps/daemon` | Planned | Editor observer/panel and optional local session daemon |
 
-> **Verification note:** Milestone 1 passed the Node.js 22/24 × Ubuntu/Windows CI matrix. Milestone 2 adds Python diagnostics and language-aware personas and is being validated on the same matrix. CI currently resolves one pnpm lockfile artifact per run and shares it with the matrix; a committed `pnpm-lock.yaml` is still needed to pin local installs across separate dates. See [`docs/implementation-log/INDEX.md`](./docs/implementation-log/INDEX.md) for the implementation record.
+> **Verification note:** Milestone 1 passed the Node.js 22/24 × Ubuntu/Windows CI matrix. Milestone 2's PR validation passed on Node.js 22/24 × Ubuntu/Windows; a follow-up hardens standalone compile-time syntax errors, persona override merging and CLI error output. CI currently resolves one pnpm lockfile artifact per run and shares it with the matrix; a committed `pnpm-lock.yaml` is still needed to pin local installs across separate dates. See [`docs/implementation-log/INDEX.md`](./docs/implementation-log/INDEX.md) for the implementation record.
 
 ---
 

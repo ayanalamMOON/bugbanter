@@ -238,7 +238,7 @@ export function parsePythonTracebacks(text: string): ParsedPythonTraceback[] {
       const previousRange = ranges[index - 1];
       const previous = parsed.at(-1);
       if (previousRange && previous) {
-        const previousBlock = lines.slice(previousRange.start, previousRange.end).join("\\n");
+        const previousBlock = lines.slice(previousRange.start, previousRange.end).join("\n");
         const hasCauseConnector =
           /The above exception was the direct cause of the following exception/.test(previousBlock) ||
           /During handling of the above exception, another exception occurred/.test(previousBlock);
