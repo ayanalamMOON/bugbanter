@@ -85,4 +85,24 @@ describe("PersonalityEngine", () => {
     expect(first.banter).not.toContain("\u0007");
     expect(first.templateId).toBe(second.templateId);
   });
+
+  it("selects language defaults and returns an explicit developer archetype lens", () => {
+    const engine = new PersonalityEngine();
+    const pythonResponse = engine.respond(
+      { ...shellEvent, category: "runtime-exception" },
+      { language: "python", deterministic: true },
+    );
+    const javaScriptResponse = engine.respond(
+      { ...shellEvent, category: "runtime-exception" },
+      { language: "javascript", deterministic: true },
+    );
+
+    expect(pythonResponse.personality).toBe("mentor");
+    expect(pythonResponse.developerArchetype).toBe("pythonic-pragmatist");
+    expect(pythonResponse.archetypeName).toBe("The Pythonic Pragmatist");
+    expect(pythonResponse.banter).toBeDefined();
+    expect(javaScriptResponse.personality).toBe("professor");
+    expect(javaScriptResponse.developerArchetype).toBe("async-detective");
+  });
+
 });

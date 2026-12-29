@@ -48,6 +48,16 @@ export function renderDiagnosticTerminal(
     }
   }
 
+  if (!options.quiet && response.archetypeName) {
+    lines.push(`  ${dim(`Lens: ${response.archetypeName}`)}`);
+    if (response.debuggingApproach) {
+      lines.push(`  ${dim(`Approach: ${sanitizeTerminalText(response.debuggingApproach)}`)}`);
+    }
+    if (response.debuggingFocus && response.debuggingFocus.length > 0) {
+      lines.push(`  ${dim(`Focus: ${response.debuggingFocus.join(" · ")}`)}`);
+    }
+  }
+
   if (response.downgraded && response.downgradeReason && !options.quiet) {
     lines.push(`  ${dim(`Note: ${response.downgradeReason}`)}`);
   }

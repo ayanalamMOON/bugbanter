@@ -1,4 +1,18 @@
 export {
+  DEVELOPER_ARCHETYPES,
+  LANGUAGE_DISPLAY_NAMES,
+  LANGUAGE_PERSONALITY_DEFAULTS,
+  LanguageIdSchema,
+  DeveloperArchetypeIdSchema,
+  inferLanguageFromCommand,
+  resolveDeveloperPersona,
+  type LanguageId,
+  type DeveloperArchetypeId,
+  type DeveloperArchetype,
+  type DeveloperPersonaOverrides,
+  type ResolvedDeveloperPersona,
+} from "./archetypes.js";
+export {
   PersonalityEngine,
   type PersonalityRenderOptions,
   type RenderedPersonalityResponse,

@@ -1,5 +1,6 @@
 import { Command } from "commander";
 
+import { registerPersonaCommand } from "./commands/persona.js";
 import { executeRunCommand, parseRunCliOptions } from "./commands/run.js";
 
 export function createCliProgram(): Command {
@@ -18,12 +19,10 @@ export function createCliProgram(): Command {
     .option(
       "--personality <id>",
       "Personality to use (professor, sarcastic, angry, dark, mentor)",
-      "sarcastic",
     )
     .option(
       "--roast-level <level>",
       "Humour intensity (0=professional, 1=gentle, 2=sarcastic, 3=dramatic)",
-      "1",
     )
     .option(
       "--format <format>",
@@ -33,6 +32,8 @@ export function createCliProgram(): Command {
     .option("--quiet", "Suppress banter and print authoritative explanations only")
     .option("--no-color", "Disable ANSI colours in diagnostic output")
     .option("--deterministic", "Use deterministic template selection")
+    .option("--language <language>", "Override language inference (python, javascript, typescript, java, rust)")
+    .option("--archetype <id>", "Override the language's developer archetype for this run")
     .option("--interactive", "Inherit the terminal for full-screen interactive programs; diagnostic capture is disabled")
     .argument("<command>", "Executable to run")
     .argument("[args...]", "Arguments forwarded to the executable")
@@ -48,6 +49,8 @@ export function createCliProgram(): Command {
           color?: boolean;
           deterministic?: boolean;
           interactive?: boolean;
+          language?: string;
+          archetype?: string;
         },
       ) => {
         const options = parseRunCliOptions(rawOptions);
@@ -55,6 +58,8 @@ export function createCliProgram(): Command {
         process.exitCode = exitCode;
       },
     );
+
+  registerPersonaCommand(program);
 
   return program;
 }
