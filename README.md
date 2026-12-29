@@ -258,7 +258,7 @@ This table reflects what actually exists in source code today versus what remain
 | Shell hooks | `@bugbanter/shell-integrations` | Planned | Opt-in, reversible Bash, zsh, fish, and PowerShell hooks |
 | VS Code extension & daemon | `apps/vscode-extension`, `apps/daemon` | Planned | Editor observer/panel and optional local session daemon |
 
-> **Verification note:** Milestone 1 passed the Node.js 22/24 × Ubuntu/Windows CI matrix. Milestone 2's PR validation passed on Node.js 22/24 × Ubuntu/Windows; a follow-up hardens standalone compile-time syntax errors, persona override merging and CLI error output. CI currently resolves one pnpm lockfile artifact per run and shares it with the matrix; a committed `pnpm-lock.yaml` is still needed to pin local installs across separate dates. See [`docs/implementation-log/INDEX.md`](./docs/implementation-log/INDEX.md) for the implementation record.
+> **Verification note:** Milestone 1 passed the Node.js 22/24 × Ubuntu/Windows CI matrix. Milestone 2's PR validation passed on Node.js 22/24 × Ubuntu/Windows; a follow-up hardens standalone compile-time syntax errors, persona override merging and CLI error output. The CI resolver now commits the initial `pnpm-lock.yaml` to same-repository PR branches and verifies it in frozen mode on later runs. Fork PRs remain read-only and use the same-run lockfile artifact. See [`docs/implementation-log/INDEX.md`](./docs/implementation-log/INDEX.md) for the implementation record.
 
 ---
 
