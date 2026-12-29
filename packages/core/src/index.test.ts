@@ -97,4 +97,32 @@ describe("DiagnosticEngine and AdapterRegistry", () => {
     expect(result.errors).toHaveLength(1);
     expect(result.errors[0]?.stage).toBe("validate");
   });
+
+  it("awaits asynchronous adapter detection and exposes truncation context", async () => {
+    let parsed = false;
+    const asyncAdapter: DiagnosticAdapter = {
+      id: "async-adapter",
+      sourceKind: "shell",
+      supportedTools: ["test-tool"],
+      detect: async (_input, context) => {
+        await Promise.resolve();
+        return context.truncated;
+      },
+      parse: async () => {
+        parsed = true;
+        return [validDiagnostic];
+      },
+    };
+
+    const engine = new DiagnosticEngine([asyncAdapter]);
+    const result = await engine.analyze({
+      text: "bounded diagnostic output",
+      truncated: true,
+    });
+
+    expect(parsed).toBe(true);
+    expect(result.matchedAdapters).toEqual(["async-adapter"]);
+    expect(result.diagnostics).toHaveLength(1);
+  });
+
 });

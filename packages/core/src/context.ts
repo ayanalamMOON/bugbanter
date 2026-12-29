@@ -1,17 +1,12 @@
-import type { RawDiagnosticInput } from "./events.js";
+import type {
+  AdapterContext,
+  AdapterInput,
+} from "@bugbanter/adapter-contract";
 
-export interface DiagnosticContext {
-  readonly cwd: string;
-  readonly timestamp: string;
-  readonly command?: string;
-  readonly args: readonly string[];
-  readonly exitCode?: number | null;
-  readonly signal?: string | null;
-  readonly stream: "stdout" | "stderr" | "combined";
-}
+export type DiagnosticContext = AdapterContext;
 
 export function createDiagnosticContext(
-  input: RawDiagnosticInput,
+  input: AdapterInput,
 ): DiagnosticContext {
   return {
     cwd: input.cwd ?? process.cwd(),
@@ -21,5 +16,6 @@ export function createDiagnosticContext(
     exitCode: input.exitCode,
     signal: input.signal,
     stream: input.stream ?? "stderr",
+    truncated: input.truncated ?? false,
   };
 }

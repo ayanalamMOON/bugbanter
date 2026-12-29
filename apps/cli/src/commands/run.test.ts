@@ -1,7 +1,10 @@
-import { Writable } from "node:stream";
+import { Readable, Writable } from "node:stream";
 
 import { describe, expect, it } from "vitest";
 
+import { createCommandNotFoundEvent } from "@bugbanter/adapters";
+import type { DiagnosticAdapterContract } from "@bugbanter/adapter-contract";
+import { runSupervisedProcess, signalExitCode } from "../terminal/process.js";
 import { executeRunCommand, parseRunCliOptions } from "./run.js";
 
 function createMemoryWriter(): { stream: Writable; getText: () => string } {
@@ -66,6 +69,131 @@ describe("bugbanter run command", () => {
     expect(json.diagnostic.category).toBe("build-shell-config");
     expect(json.diagnostic.original.code).toBe("ENOENT");
     expect(json.response.personality).toBe("professor");
+  });
+
+  it("does not misclassify a real command that exits with code 127", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const code = await executeRunCommand(
+      process.execPath,
+      ["-e", "process.exit(127)"],
+      { stdout: stdout.stream, stderr: stderr.stream, stdin: null, format: "json" },
+    );
+    expect(code).toBe(127);
+    expect(stderr.getText()).toBe("");
+  });
+
+  it("uses adapters supplied by the caller in the real CLI execution path", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const customAdapter: DiagnosticAdapterContract = {
+      id: "test-runtime-adapter",
+      sourceKind: "runtime",
+      supportedTools: ["node"],
+      detect: (input) => input.text.includes("BUGBANTER_TEST_DIAGNOSTIC"),
+      parse: (_input, context) => [
+        createCommandNotFoundEvent({
+          command: "test-runtime",
+          shell: "unknown",
+          originalMessage: "BUGBANTER_TEST_DIAGNOSTIC",
+          code: "TEST_DIAGNOSTIC",
+          timestamp: context.timestamp,
+          confidence: 1,
+        }),
+      ],
+    };
+
+    const code = await executeRunCommand(
+      process.execPath,
+      ["-e", "process.stderr.write('BUGBANTER_TEST_DIAGNOSTIC'); process.exit(2)"],
+      {
+        stdout: stdout.stream,
+        stderr: stderr.stream,
+        stdin: null,
+        adapters: [customAdapter],
+        deterministic: true,
+      },
+    );
+
+    expect(code).toBe(2);
+    expect(stderr.getText()).toContain("[BugBanter]");
+    expect(stderr.getText()).toContain("test-runtime");
+  });
+
+  it("streams large output while keeping stderr capture bounded", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const result = await runSupervisedProcess({
+      command: process.execPath,
+      args: [
+        "-e",
+        "process.stdout.write('o'.repeat(200000)); process.stderr.write('e'.repeat(200000));",
+      ],
+      stdin: null,
+      stdout: stdout.stream,
+      stderr: stderr.stream,
+      maxCapturedStderrBytes: 1024,
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(stdout.getText()).toHaveLength(200000);
+    expect(stderr.getText()).toHaveLength(200000);
+    expect(result.capturedStderr).toHaveLength(1024);
+    expect(result.stderrTruncated).toBe(true);
+  });
+
+  it("forwards stdin and preserves arguments containing spaces and Unicode", async () => {
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const input = Readable.from(["input-data"]);
+    const stdinResult = await runSupervisedProcess({
+      command: process.execPath,
+      args: [
+        "-e",
+        "let value=''; process.stdin.setEncoding('utf8'); process.stdin.on('data', chunk => value += chunk); process.stdin.on('end', () => process.stdout.write(value));",
+      ],
+      stdin: input,
+      stdout: stdout.stream,
+      stderr: stderr.stream,
+    });
+    expect(stdinResult.exitCode).toBe(0);
+    expect(stdout.getText()).toBe("input-data");
+
+    const argumentOutput = createMemoryWriter();
+    const argumentResult = await runSupervisedProcess({
+      command: process.execPath,
+      args: ["-e", "process.stdout.write(process.argv[1] ?? '')", "folder with spaces/Ω"],
+      stdin: null,
+      stdout: argumentOutput.stream,
+      stderr: createMemoryWriter().stream,
+    });
+    expect(argumentResult.exitCode).toBe(0);
+    expect(argumentOutput.getText()).toBe("folder with spaces/Ω");
+  });
+
+  it("terminates an active child when its abort signal is triggered", async () => {
+    const abort = new AbortController();
+    const stdout = createMemoryWriter();
+    const stderr = createMemoryWriter();
+    const pending = runSupervisedProcess({
+      command: process.execPath,
+      args: ["-e", "setInterval(() => undefined, 1000)"],
+      stdin: null,
+      stdout: stdout.stream,
+      stderr: stderr.stream,
+      abortSignal: abort.signal,
+    });
+    setTimeout(() => abort.abort(), 100);
+    const result = await pending;
+    expect(
+      result.signal === "SIGTERM" ||
+        (process.platform === "win32" && result.exitCode !== null),
+    ).toBe(true);
+  });
+
+  it("maps signal termination to conventional shell exit codes", () => {
+    expect(signalExitCode("SIGINT")).toBe(130);
+    expect(signalExitCode("SIGTERM")).toBe(143);
   });
 
   it("validates CLI options strictly", () => {

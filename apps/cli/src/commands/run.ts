@@ -1,3 +1,4 @@
+import type { DiagnosticAdapterContract } from "@bugbanter/adapter-contract";
 import {
   createCommandNotFoundEvent,
   shellCommandNotFoundAdapter,
@@ -15,7 +16,7 @@ import {
   renderDiagnosticTerminal,
 } from "@bugbanter/renderer";
 
-import { runSupervisedProcess } from "../terminal/process.js";
+import { runSupervisedProcess, signalExitCode } from "../terminal/process.js";
 
 export type OutputFormat = "terminal" | "json";
 
@@ -31,6 +32,9 @@ export interface RunCommandOptions {
   readonly stdin?: NodeJS.ReadableStream | null;
   readonly stdout?: NodeJS.WritableStream;
   readonly stderr?: NodeJS.WritableStream;
+  readonly adapters?: readonly DiagnosticAdapterContract[];
+  readonly abortSignal?: AbortSignal;
+  readonly interactive?: boolean;
 }
 
 export interface ParsedRunCliOptions {
@@ -108,11 +112,18 @@ export async function executeRunCommand(
     stdin: options.stdin,
     stdout: options.stdout,
     stderr,
+    abortSignal: options.abortSignal,
+    interactive: options.interactive,
   });
 
-  const engine = new DiagnosticEngine([shellCommandNotFoundAdapter]);
-  const personalityEngine = new PersonalityEngine();
+  if (result.ioError && !result.spawnError) {
+    stderr.write(`[BugBanter] Process I/O warning: ${result.ioError.message}\n`);
+  }
 
+  const engine = new DiagnosticEngine(
+    options.adapters ?? [shellCommandNotFoundAdapter],
+  );
+  const personalityEngine = new PersonalityEngine();
   const diagnostics = [];
 
   if (result.spawnError?.code === "ENOENT") {
@@ -131,7 +142,7 @@ export async function executeRunCommand(
     );
   } else if (result.spawnError) {
     stderr.write(`${command}: ${result.spawnError.message}\n`);
-  } else if (result.capturedStderr || result.exitCode === 127) {
+  } else if (!result.interactive && result.capturedStderr.length > 0) {
     const pipelineResult = await engine.analyze({
       text: result.capturedStderr,
       command,
@@ -140,8 +151,13 @@ export async function executeRunCommand(
       signal: result.signal,
       cwd: options.cwd ?? process.cwd(),
       stream: "stderr",
+      truncated: result.stderrTruncated,
     });
     diagnostics.push(...pipelineResult.diagnostics);
+    for (const error of pipelineResult.errors) {
+      const adapter = error.adapterId ? ` "${error.adapterId}"` : "";
+      stderr.write(`[BugBanter] Adapter${adapter} ${error.stage} failed: ${error.message}\n`);
+    }
   }
 
   for (const event of diagnostics) {
@@ -161,18 +177,5 @@ export async function executeRunCommand(
     stderr.write(`${rendered}\n`);
   }
 
-  if (result.signal) {
-    // Standard POSIX-style exit code convention when reporting signal termination.
-    const signalOffsets: Partial<Record<NodeJS.Signals, number>> = {
-      SIGHUP: 1,
-      SIGINT: 2,
-      SIGQUIT: 3,
-      SIGKILL: 9,
-      SIGTERM: 15,
-    };
-    const num = signalOffsets[result.signal];
-    return num !== undefined ? 128 + num : 1;
-  }
-
-  return result.exitCode ?? 1;
+  return result.signal ? signalExitCode(result.signal) : (result.exitCode ?? 1);
 }

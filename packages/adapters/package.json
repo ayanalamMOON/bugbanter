@@ -14,12 +14,13 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {
     "@bugbanter/diagnostic-schema": "workspace:*",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@bugbanter/adapter-contract": "workspace:*"
   }
 }

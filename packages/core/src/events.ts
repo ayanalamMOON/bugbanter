@@ -1,17 +1,9 @@
-import type { DiagnosticEvent, SourceKind } from "@bugbanter/diagnostic-schema";
+import type {
+  AdapterInput,
+} from "@bugbanter/adapter-contract";
+import type { DiagnosticEvent } from "@bugbanter/diagnostic-schema";
 
-export interface RawDiagnosticInput {
-  readonly text: string;
-  readonly sourceKind?: SourceKind;
-  readonly toolName?: string;
-  readonly command?: string;
-  readonly args?: readonly string[];
-  readonly exitCode?: number | null;
-  readonly signal?: string | null;
-  readonly cwd?: string;
-  readonly stream?: "stdout" | "stderr" | "combined";
-  readonly timestamp?: string;
-}
+export type RawDiagnosticInput = AdapterInput;
 
 export interface PipelineError {
   readonly stage: "detect" | "parse" | "validate" | "lifecycle";

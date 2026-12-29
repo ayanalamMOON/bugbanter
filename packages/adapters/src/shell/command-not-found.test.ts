@@ -7,6 +7,7 @@ const baseContext = {
   timestamp: "2026-12-29T09:15:00.000Z",
   args: [] as string[],
   stream: "stderr" as const,
+  truncated: false,
 };
 
 describe("shellCommandNotFoundAdapter", () => {
@@ -44,13 +45,10 @@ describe("shellCommandNotFoundAdapter", () => {
     expect(events[0]?.raw?.["missingCommand"]).toBe("missingcmd");
   });
 
-  it("falls back to exit code 127 when command context is provided", () => {
-    const ctx = { ...baseContext, command: "nonexistent-tool", exitCode: 127 };
-    expect(shellCommandNotFoundAdapter.detect({ text: "" }, ctx)).toBe(true);
-    const events = shellCommandNotFoundAdapter.parse({ text: "" }, ctx);
-    expect(events).toHaveLength(1);
-    expect(events[0]?.original.code).toBe("ENOENT");
-    expect(events[0]?.raw?.["missingCommand"]).toBe("nonexistent-tool");
+  it("does not treat an arbitrary exit code 127 as command-not-found", () => {
+    const context = { ...baseContext, command: "application", exitCode: 127 };
+    expect(shellCommandNotFoundAdapter.detect({ text: "" }, context)).toBe(false);
+    expect(shellCommandNotFoundAdapter.parse({ text: "" }, context)).toEqual([]);
   });
 
   it("ignores unrelated error text", () => {
