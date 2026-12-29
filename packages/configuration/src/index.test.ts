@@ -51,6 +51,24 @@ describe("BugBanter user configuration", () => {
     expect(raw).toContain("python:");
   });
 
+  it("preserves independent voice and roast overrides when changing an archetype", () => {
+    const configured = setLanguagePersonaConfig(defaultUserConfig(), "python", {
+      archetype: "pythonic-pragmatist",
+      personality: "sarcastic",
+      roastLevel: 3,
+    });
+
+    const changedArchetype = setLanguagePersonaConfig(configured, "python", {
+      archetype: "ownership-coach",
+    });
+
+    expect(changedArchetype.languages.python).toEqual({
+      archetype: "ownership-coach",
+      personality: "sarcastic",
+      roastLevel: 3,
+    });
+  });
+
   it("resets only the selected language profile", () => {
     const config = setLanguagePersonaConfig(
       setLanguagePersonaConfig(defaultUserConfig(), "python", {

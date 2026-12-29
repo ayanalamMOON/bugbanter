@@ -223,7 +223,7 @@ export async function executeRunCommand(
       }),
     );
   } else if (result.spawnError) {
-    stderr.write(`${command}: ${result.spawnError.message}\\n`);
+    stderr.write(`${command}: ${result.spawnError.message}\n`);
   } else if (!result.interactive) {
     const outputStreams = [
       {
@@ -266,7 +266,7 @@ export async function executeRunCommand(
       for (const error of pipelineResult.errors) {
         const adapter = error.adapterId ? ` "${error.adapterId}"` : "";
         stderr.write(
-          `[BugBanter] Adapter${adapter} ${error.stage} failed: ${error.message}\\n`,
+          `[BugBanter] Adapter${adapter} ${error.stage} failed: ${error.message}\n`,
         );
       }
     }

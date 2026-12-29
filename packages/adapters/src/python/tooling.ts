@@ -691,6 +691,10 @@ export function hasPythonToolDiagnosticSignature(text: string): boolean {
   return (
     /Fatal Python error:/.test(normalized) ||
     /^.+?\.py:\d+:\s*(?:DeprecationWarning|PendingDeprecationWarning|SyntaxWarning|RuntimeWarning|ResourceWarning|UserWarning|FutureWarning|ImportWarning|BytesWarning|EncodingWarning):/m.test(normalized) ||
+    (
+      /^\\s*(?:File ["'][^"']+["'], line \\d+|Cell In\\[[^\\]]+\\], line \\d+)/m.test(normalized) &&
+      /^\\s*(?:SyntaxError|IndentationError|TabError):/m.test(normalized)
+    ) ||
     /Traceback \(most recent call last\):/.test(normalized) ||
     /Exception Group Traceback/.test(normalized) ||
     /"generalDiagnostics"\s*:|"filename"\s*:|"message-id"\s*:|"symbol"\s*:/m.test(normalized) ||

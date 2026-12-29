@@ -119,6 +119,19 @@ describe("pythonDiagnosticAdapter", () => {
     expect(parsed[0]?.groupException).toBe(true);
   });
 
+  it("classifies AttributeError as a runtime type-contract failure", async () => {
+    const text = [
+      "Traceback (most recent call last):",
+      '  File "app.py", line 8, in render',
+      "    user.profile.name",
+      "AttributeError: 'NoneType' object has no attribute 'name'",
+    ].join("\n");
+
+    const events = await pythonDiagnosticAdapter.parse(input(text), context);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.category).toBe("type-mismatch");
+  });
+
   it("does not classify unrelated text as a Python diagnostic", async () => {
     expect(
       await pythonDiagnosticAdapter.detect(
