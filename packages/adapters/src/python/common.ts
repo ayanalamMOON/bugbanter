@@ -42,11 +42,12 @@ export interface PythonDiagnosticParams {
 export function stripPythonTerminalEscapes(value: string): string {
   // CSI, OSC, and single-character escape sequences can be emitted by pytest,
   // rich tracebacks, and color-enabled Python tooling.
-  // eslint-disable-next-line no-control-regex
+  /* eslint-disable no-control-regex */
   return value
     .replace(/\u001B\[[0-?]*[ -/]*[@-~]/g, "")
     .replace(/\u001B\][^\u0007]*(?:\u0007|\u001B\\)/g, "")
     .replace(/\u001B[@-_]/g, "");
+  /* eslint-enable no-control-regex */
 }
 
 export function normalizePythonExceptionName(value: string | undefined): string | undefined {

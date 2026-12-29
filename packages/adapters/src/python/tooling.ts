@@ -604,7 +604,7 @@ export function parsePythonToolDiagnostics(
     ];
   }
 
-  if ((tool === "ruff" || tool === "pyright" || tool === "pylint") && /^[\s]*[\[{]/.test(normalizedText)) {
+  if ((tool === "ruff" || tool === "pyright" || tool === "pylint") && /^[\s]*(?:\[|\{)/.test(normalizedText)) {
     const jsonMatches = parseJsonToolDiagnostics(normalizedText, tool);
     if (jsonMatches.length > 0) {
       return jsonMatches.map((match) => toDiagnostic(match, context));
