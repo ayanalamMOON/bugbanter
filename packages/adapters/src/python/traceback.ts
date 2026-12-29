@@ -277,7 +277,7 @@ export function parsePythonTracebackDiagnostics(
         location: traceback.location,
         sourceSnippet: traceback.sourceSnippet,
         stackTrace: traceback.stackTrace,
-        related: traceback.related,
+        related: [...traceback.related],
         confidence: traceback.groupException ? 0.86 : 0.94,
         raw: {
           frameCount: traceback.frames.length,
