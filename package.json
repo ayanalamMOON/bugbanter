@@ -12,15 +12,22 @@
   "scripts": {
     "build": "turbo run build",
     "dev": "turbo run dev",
-    "lint": "turbo run lint",
-    "test": "turbo run test",
+    "lint": "eslint . --max-warnings=0",
+    "test": "vitest run",
     "typecheck": "turbo run typecheck",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build",
     "format": "prettier --write ."
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^22.19.0",
+    "eslint": "^9.39.1",
+    "globals": "^16.5.0",
     "prettier": "^3.8.1",
     "turbo": "^2.8.10",
     "typescript": "^5.9.3",
+    "typescript-eslint": "^8.56.0",
     "vitest": "^4.0.18"
-  }
+  },
+  "type": "module"
 }

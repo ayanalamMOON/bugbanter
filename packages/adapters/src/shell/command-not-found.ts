@@ -189,51 +189,23 @@ export const shellCommandNotFoundAdapter: DiagnosticAdapterContract = {
   sourceKind: "shell",
   supportedTools: ["bash", "sh", "zsh", "fish", "powershell", "pwsh", "cmd"],
 
-  detect(input: AdapterInput, context: AdapterContext): boolean {
-    if (input.text && extractShellCommandNotFoundMatches(input.text).length > 0) {
-      return true;
-    }
-    if (context.command && context.exitCode === 127) {
-      return true;
-    }
-    return false;
+  detect(input: AdapterInput): boolean {
+    return Boolean(input.text && extractShellCommandNotFoundMatches(input.text).length > 0);
   },
 
   parse(input: AdapterInput, context: AdapterContext): DiagnosticEvent[] {
-    const matches = extractShellCommandNotFoundMatches(input.text);
-    if (matches.length > 0) {
-      return matches.map((match) =>
-        createCommandNotFoundEvent({
-          command: match.command,
-          shell: match.shell,
-          originalMessage: match.line,
-          code: match.code,
-          timestamp: context.timestamp,
-          exitCode: context.exitCode,
-          signal: context.signal,
-          confidence: match.confidence,
-          provenance: "rule",
-        }),
-      );
-    }
-
-    if (context.command && context.exitCode === 127) {
-      return [
-        createCommandNotFoundEvent({
-          command: context.command,
-          shell: "unknown",
-          originalMessage:
-            input.text.trim() || `${context.command}: command not found (exit code 127)`,
-          code: "ENOENT",
-          timestamp: context.timestamp,
-          exitCode: context.exitCode,
-          signal: context.signal,
-          confidence: 0.9,
-          provenance: "native-code",
-        }),
-      ];
-    }
-
-    return [];
+    return extractShellCommandNotFoundMatches(input.text).map((match) =>
+      createCommandNotFoundEvent({
+        command: match.command,
+        shell: match.shell,
+        originalMessage: match.line,
+        code: match.code,
+        timestamp: context.timestamp,
+        exitCode: context.exitCode,
+        signal: context.signal,
+        confidence: match.confidence,
+        provenance: "rule",
+      }),
+    );
   },
 };

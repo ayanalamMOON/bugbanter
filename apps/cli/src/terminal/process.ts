@@ -1,4 +1,5 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
+import { constants } from "node:os";
 
 import { BoundedTextCollector } from "./streams.js";
 
@@ -11,6 +12,8 @@ export interface SupervisedProcessOptions {
   readonly stdout?: NodeJS.WritableStream;
   readonly stderr?: NodeJS.WritableStream;
   readonly maxCapturedStderrBytes?: number;
+  readonly interactive?: boolean;
+  readonly abortSignal?: AbortSignal;
 }
 
 export interface SupervisedProcessResult {
@@ -18,7 +21,41 @@ export interface SupervisedProcessResult {
   readonly signal: NodeJS.Signals | null;
   readonly capturedStderr: string;
   readonly stderrTruncated: boolean;
+  readonly interactive: boolean;
   readonly spawnError?: NodeJS.ErrnoException;
+  readonly ioError?: Error;
+}
+
+export function signalExitCode(signal: NodeJS.Signals | null): number {
+  if (!signal) {
+    return 1;
+  }
+
+  const signalNumber =
+    constants.signals[signal as keyof typeof constants.signals];
+  return typeof signalNumber === "number" ? 128 + signalNumber : 1;
+}
+
+function terminateWindowsProcessTree(
+  child: ChildProcess,
+  signal: NodeJS.Signals,
+): void {
+  if (child.pid === undefined) {
+    child.kill(signal);
+    return;
+  }
+
+  const killer = spawn(
+    "taskkill.exe",
+    ["/PID", String(child.pid), "/T", "/F"],
+    { shell: false, stdio: "ignore", windowsHide: true },
+  );
+  killer.once("error", () => child.kill(signal));
+  killer.once("close", (code) => {
+    if (code !== 0 && !child.killed) {
+      child.kill(signal);
+    }
+  });
 }
 
 export function runSupervisedProcess(
@@ -29,34 +66,101 @@ export function runSupervisedProcess(
   const stdinSource = options.stdin === undefined ? process.stdin : options.stdin;
   const stderrCollector = new BoundedTextCollector(options.maxCapturedStderrBytes);
 
-  return new Promise((resolve) => {
-    const child = spawn(options.command, [...options.args], {
+  // Observed mode is the default even in a TTY: stdout/stderr must remain
+  // observable so diagnostics can be parsed. Full TTY inheritance is opt-in
+  // for interactive TUIs that require terminal control sequences.
+  const interactive = options.interactive ?? false;
+
+  let child: ChildProcess;
+  try {
+    child = spawn(options.command, [...options.args], {
       cwd: options.cwd ?? process.cwd(),
       env: options.env ?? process.env,
       shell: false,
-      stdio: ["pipe", "pipe", "pipe"],
+      detached: !interactive && process.platform !== "win32",
+      windowsHide: !interactive,
+      stdio: interactive ? "inherit" : ["pipe", "pipe", "pipe"],
     });
+  } catch (cause) {
+    const spawnError =
+      cause instanceof Error
+        ? (cause as NodeJS.ErrnoException)
+        : (new Error("Unable to start child process") as NodeJS.ErrnoException);
+    return Promise.resolve({
+      exitCode: 1,
+      signal: null,
+      capturedStderr: "",
+      stderrTruncated: false,
+      interactive,
+      spawnError,
+    });
+  }
 
+  return new Promise((resolve) => {
     let settled = false;
+    let terminationRequested = false;
     let spawnError: NodeJS.ErrnoException | undefined;
+    let ioError: Error | undefined;
 
-    const onSigInt = (): void => {
-      if (!child.killed) {
-        child.kill("SIGINT");
+    const terminate = (signal: NodeJS.Signals): void => {
+      if (terminationRequested || settled) {
+        return;
+      }
+      terminationRequested = true;
+
+      if (process.platform === "win32") {
+        terminateWindowsProcessTree(child, signal);
+        return;
+      }
+
+      if (!interactive && child.pid !== undefined) {
+        try {
+          // Non-interactive children lead their own process group. Signalling the
+          // group prevents grandchildren from surviving the wrapped command.
+          process.kill(-child.pid, signal);
+          return;
+        } catch {
+          // The child may have exited between the signal and this call.
+        }
+      }
+
+      child.kill(signal);
+    };
+
+    const onSigInt = (): void => terminate("SIGINT");
+    const onSigTerm = (): void => terminate("SIGTERM");
+    const onAbort = (): void => terminate("SIGTERM");
+    const onStdinError = (error: Error): void => {
+      ioError ??= error;
+      terminate("SIGTERM");
+    };
+    const onChildStdinError = (error: NodeJS.ErrnoException): void => {
+      // EPIPE is normal when a child intentionally stops reading stdin early.
+      if (error.code !== "EPIPE") {
+        ioError ??= error;
+        terminate("SIGTERM");
       }
     };
-    const onSigTerm = (): void => {
-      if (!child.killed) {
-        child.kill("SIGTERM");
-      }
+    const onOutputError = (error: Error): void => {
+      ioError ??= error;
+      terminate("SIGTERM");
     };
 
     const cleanup = (): void => {
-      process.removeListener("SIGINT", onSigInt);
-      process.removeListener("SIGTERM", onSigTerm);
-      if (stdinSource && child.stdin) {
-        stdinSource.unpipe(child.stdin);
+      if (!interactive) {
+        process.removeListener("SIGINT", onSigInt);
+        process.removeListener("SIGTERM", onSigTerm);
+        stdinSource?.unpipe(child.stdin ?? undefined);
+        child.stdout?.unpipe(stdoutTarget);
+        child.stderr?.unpipe(stderrTarget);
       }
+      options.abortSignal?.removeEventListener("abort", onAbort);
+      stdinSource?.removeListener("error", onStdinError);
+      stdoutTarget.removeListener("error", onOutputError);
+      if (stderrTarget !== stdoutTarget) {
+        stderrTarget.removeListener("error", onOutputError);
+      }
+      child.stdin?.removeListener("error", onChildStdinError);
     };
 
     const finish = (
@@ -73,42 +177,54 @@ export function runSupervisedProcess(
         signal,
         capturedStderr: stderrCollector.toString(),
         stderrTruncated: stderrCollector.isTruncated(),
+        interactive,
         spawnError,
+        ioError,
       });
     };
 
-    process.on("SIGINT", onSigInt);
-    process.on("SIGTERM", onSigTerm);
+    if (!interactive) {
+      process.on("SIGINT", onSigInt);
+      process.on("SIGTERM", onSigTerm);
+      stdoutTarget.on("error", onOutputError);
+      if (stderrTarget !== stdoutTarget) {
+        stderrTarget.on("error", onOutputError);
+      }
 
-    if (stdinSource && child.stdin) {
-      stdinSource.pipe(child.stdin);
-      child.stdin.on("error", () => {
-        // Child may exit before consuming all piped stdin; exit code preserves child outcome.
-      });
-    } else if (child.stdin) {
-      child.stdin.end();
+      if (stdinSource && child.stdin) {
+        stdinSource.on("error", onStdinError);
+        stdinSource.pipe(child.stdin);
+        child.stdin.on("error", onChildStdinError);
+      } else {
+        child.stdin?.end();
+      }
+
+      if (child.stdout) {
+        // Readable.pipe handles pause/resume when the destination applies backpressure.
+        child.stdout.pipe(stdoutTarget, { end: false });
+      }
+      if (child.stderr) {
+        child.stderr.on("data", (chunk: Buffer | string) => {
+          stderrCollector.append(chunk);
+        });
+        child.stderr.pipe(stderrTarget, { end: false });
+      }
     }
 
-    if (child.stdout) {
-      child.stdout.on("data", (chunk: Buffer) => {
-        stdoutTarget.write(chunk);
-      });
+    if (options.abortSignal) {
+      if (options.abortSignal.aborted) {
+        onAbort();
+      } else {
+        options.abortSignal.addEventListener("abort", onAbort, { once: true });
+      }
     }
 
-    if (child.stderr) {
-      child.stderr.on("data", (chunk: Buffer) => {
-        stderrCollector.append(chunk);
-        stderrTarget.write(chunk);
-      });
-    }
-
-    child.on("error", (err: NodeJS.ErrnoException) => {
-      spawnError = err;
-      const fallbackExitCode = err.code === "ENOENT" ? 127 : 1;
-      finish(fallbackExitCode, null);
+    child.once("error", (error: NodeJS.ErrnoException) => {
+      spawnError = error;
+      finish(error.code === "ENOENT" ? 127 : 1, null);
     });
 
-    child.on("close", (code, signal) => {
+    child.once("close", (code, signal) => {
       finish(code, signal);
     });
   });

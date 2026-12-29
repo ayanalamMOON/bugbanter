@@ -38,13 +38,12 @@ export class DiagnosticPipeline {
     for (const adapter of this.registry.list()) {
       let matched = false;
       try {
-        matched = adapter.detect(input, context);
+        matched = await adapter.detect(input, context);
       } catch (cause) {
         const error: PipelineError = {
           stage: "detect",
           adapterId: adapter.id,
-          message:
-            cause instanceof Error ? cause.message : "Adapter detect() failed",
+          message: cause instanceof Error ? cause.message : "Adapter detect() failed",
           cause,
         };
         errors.push(error);
@@ -65,8 +64,7 @@ export class DiagnosticPipeline {
         const error: PipelineError = {
           stage: "parse",
           adapterId: adapter.id,
-          message:
-            cause instanceof Error ? cause.message : "Adapter parse() failed",
+          message: cause instanceof Error ? cause.message : "Adapter parse() failed",
           cause,
         };
         errors.push(error);

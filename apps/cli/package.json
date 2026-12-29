@@ -17,7 +17,7 @@
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
-    "lint": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
@@ -29,6 +29,7 @@
     "@bugbanter/renderer": "workspace:*",
     "commander": "^15.1.0",
     "picocolors": "^1.1.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@bugbanter/adapter-contract": "workspace:*"
   }
 }

@@ -64,7 +64,7 @@ flowchart LR
 ### Stage-by-Stage Flow
 
 1. **Process supervision (`@bugbanter/cli`)**
-   Spawns executables directly with `shell: false` and separate argument arrays. `stdout` and `stderr` stream straight through in real time, `stdin` and `SIGINT`/`SIGTERM` signals are forwarded, and a bounded buffer (64 KiB cap) retains stderr only for post-exit diagnostic inspection.
+   Spawns executables directly with `shell: false` and separate argument arrays. `stdout` and `stderr` stream straight through in real time, `stdin` and `SIGINT`/`SIGTERM` signals are forwarded, non-interactive POSIX commands run in a dedicated process group, Windows termination uses `taskkill /T`, and a bounded buffer (64 KiB cap) retains stderr only for post-exit diagnostic inspection. Output streams use `pipe()` so writable backpressure pauses the child stream instead of accumulating unbounded chunks. By default, even from a TTY, stdout/stderr remain piped and observable while stdin is forwarded. Use `--interactive` for full terminal inheritance by TUI programs; in that mode output is not captured for diagnostic analysis.
 2. **Adapter detection and parsing (`@bugbanter/adapters`)**
    Registered adapters inspect the captured output and process context (command, exit code, signal, stream). Where available, adapters prefer native structured formats (compiler APIs, LSP, SARIF, JSON, ASTs) over narrow, tested text parsers.
 3. **Canonical schema validation (`@bugbanter/diagnostic-schema`)**
@@ -199,7 +199,7 @@ bugbanter run [options] <command> [args...]
 | `--format <format>` | `terminal` | Output format: `terminal` or `json`. |
 | `--quiet` | `false` | Suppress banter and print authoritative explanations only. |
 | `--no-color` | auto | Disable ANSI styling in terminal diagnostic output (also respects `NO_COLOR` and non-TTY streams). |
-| `--deterministic` | `false` | Select templates deterministically from the diagnostic fingerprint. |
+| `--deterministic` | `false` | Select templates deterministically from the diagnostic fingerprint. |\n| `--interactive` | `false` | Inherit the terminal for full-screen TUI programs; disables post-process diagnostic capture. |
 
 ### Examples
 
@@ -226,7 +226,7 @@ bugbanter run --format json -- node script.js --flag
   - `fish` (`fish: Unknown command: <cmd>` and quoted variants)
   - `powershell` / `pwsh` (`The term '<cmd>' is not recognized...`)
   - Windows `cmd.exe` (`'<cmd>' is not recognized as an internal or external command`)
-  - Direct process spawn `ENOENT` and exit code `127` fallback when command context is known
+  - Direct process spawn `ENOENT` (an arbitrary child exit code `127` is not sufficient by itself)
   - ANSI escape sequence stripping before matching
 
 ---
@@ -238,18 +238,18 @@ This table reflects what actually exists in source code today versus what remain
 | Area | Package / App | Status | Notes |
 | :--- | :--- | :--- | :--- |
 | Canonical schema v1.0 | `@bugbanter/diagnostic-schema` | Implemented | Zod schemas, validation helpers, unit tests |
-| Core pipeline & registry | `@bugbanter/core` | Implemented | Error boundaries, lifecycle events, fingerprint deduplication, unit tests |
-| Shell command-not-found | `@bugbanter/adapters` | Implemented | Bash, sh, zsh, fish, PowerShell, cmd.exe, `ENOENT`/127 fallback, unit tests |
+| Adapter contract | `@bugbanter/adapter-contract` | Implemented | Single shared async-capable input/context/adapter contract for core, adapters, and CLI composition |\n| Core pipeline & registry | `@bugbanter/core` | Implemented | Error boundaries, async adapter detection/parsing, lifecycle events, fingerprint deduplication, unit tests |
+| Shell command-not-found | `@bugbanter/adapters` | Implemented | Bash, sh, zsh, fish, PowerShell, cmd.exe, direct-spawn `ENOENT`, unit tests; arbitrary exit code `127` is not misclassified |
 | Personality engine | `@bugbanter/personality` | Implemented | 5 personalities, roast levels `0`–`3`, tone downgrades, repetition tracker, unit tests |
 | Renderers | `@bugbanter/renderer` | Implemented | Terminal and JSON renderers, wrapping, sanitization, unit tests |
-| CLI process supervisor | `@bugbanter/cli` | Partial | `bugbanter run` implemented with tests; other CLI commands not yet implemented |
+| CLI process supervisor | `@bugbanter/cli` | Partial | `bugbanter run`, injectable adapter composition, backpressure-aware output, stdin forwarding, abort handling, process-tree termination, and bounded stderr capture; other CLI commands not yet implemented |
 | Language adapters | `@bugbanter/adapters` | Planned | Python, JS/TS, Rust, C/C++, Go, Java, and additional ecosystems |
 | Rule engine & intelligence | `@bugbanter/rules`, `@bugbanter/intelligence` | Planned | Deterministic rules, AST/scope context, typo analysis |
 | Configuration & storage | `@bugbanter/configuration`, `@bugbanter/storage` | Planned | User/project config and opt-in local SQLite history |
 | Shell hooks | `@bugbanter/shell-integrations` | Planned | Opt-in, reversible Bash, zsh, fish, and PowerShell hooks |
 | VS Code extension & daemon | `apps/vscode-extension`, `apps/daemon` | Planned | Editor observer/panel and optional local session daemon |
 
-> **Verification note:** TypeScript syntax checks (`node --check`) and JSON manifest validation pass across all implemented files. Full workspace install (`pnpm install`), TypeScript compilation (`tsc`), and Vitest test execution have **not yet been run** in this environment because `node_modules` and `pnpm-lock.yaml` are not yet generated. See [`docs/implementation-log/INDEX.md`](./docs/implementation-log/INDEX.md) for exact command results per slice.
+> **Verification note:** The stabilization change adds a GitHub Actions matrix for Node.js 22/24 on Ubuntu and Windows. The workflow resolves one workspace lockfile, publishes it as an artifact, and installs that exact lock with `pnpm install --frozen-lockfile` in each verification job before lint, typecheck, tests, and build. The repository still needs the first workflow-generated `pnpm-lock.yaml` committed before a fresh checkout can use a frozen install locally. No build/test result is claimed until GitHub Actions executes this change. See [`docs/implementation-log/INDEX.md`](./docs/implementation-log/INDEX.md) for the implementation record.
 
 ---
 

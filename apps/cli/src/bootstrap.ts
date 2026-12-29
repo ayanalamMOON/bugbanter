@@ -33,6 +33,7 @@ export function createCliProgram(): Command {
     .option("--quiet", "Suppress banter and print authoritative explanations only")
     .option("--no-color", "Disable ANSI colours in diagnostic output")
     .option("--deterministic", "Use deterministic template selection")
+    .option("--interactive", "Inherit the terminal for full-screen interactive programs; diagnostic capture is disabled")
     .argument("<command>", "Executable to run")
     .argument("[args...]", "Arguments forwarded to the executable")
     .action(
@@ -46,6 +47,7 @@ export function createCliProgram(): Command {
           quiet?: boolean;
           color?: boolean;
           deterministic?: boolean;
+          interactive?: boolean;
         },
       ) => {
         const options = parseRunCliOptions(rawOptions);

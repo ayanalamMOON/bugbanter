@@ -7,6 +7,7 @@ const baseContext = {
   timestamp: "2026-12-29T09:15:00.000Z",
   args: [] as string[],
   stream: "stderr" as const,
+  truncated: false,
 };
 
 describe("shellCommandNotFoundAdapter", () => {
@@ -28,34 +29,31 @@ describe("shellCommandNotFoundAdapter", () => {
       "cmd",
       "barbaz",
     ],
-  ])("parses %s", (text, expectedShell, expectedCommand) => {
-    expect(shellCommandNotFoundAdapter.detect({ text }, baseContext)).toBe(true);
-    const events = shellCommandNotFoundAdapter.parse({ text }, baseContext);
+  ])("parses %s", async (text, expectedShell, expectedCommand) => {
+    expect(await shellCommandNotFoundAdapter.detect({ text }, baseContext)).toBe(true);
+    const events = await shellCommandNotFoundAdapter.parse({ text }, baseContext);
     expect(events).toHaveLength(1);
     expect(events[0]?.category).toBe("build-shell-config");
     expect(events[0]?.source.toolName).toBe(expectedShell);
     expect(events[0]?.raw?.["missingCommand"]).toBe(expectedCommand);
   });
 
-  it("handles ANSI-styled stderr lines", () => {
+  it("handles ANSI-styled stderr lines", async () => {
     const text = "\u001B[31mbash: missingcmd: command not found\u001B[0m";
-    const events = shellCommandNotFoundAdapter.parse({ text }, baseContext);
+    const events = await shellCommandNotFoundAdapter.parse({ text }, baseContext);
     expect(events).toHaveLength(1);
     expect(events[0]?.raw?.["missingCommand"]).toBe("missingcmd");
   });
 
-  it("falls back to exit code 127 when command context is provided", () => {
-    const ctx = { ...baseContext, command: "nonexistent-tool", exitCode: 127 };
-    expect(shellCommandNotFoundAdapter.detect({ text: "" }, ctx)).toBe(true);
-    const events = shellCommandNotFoundAdapter.parse({ text: "" }, ctx);
-    expect(events).toHaveLength(1);
-    expect(events[0]?.original.code).toBe("ENOENT");
-    expect(events[0]?.raw?.["missingCommand"]).toBe("nonexistent-tool");
+  it("does not treat an arbitrary exit code 127 as command-not-found", async () => {
+    const context = { ...baseContext, command: "application", exitCode: 127 };
+    expect(await shellCommandNotFoundAdapter.detect({ text: "" }, context)).toBe(false);
+    expect(await shellCommandNotFoundAdapter.parse({ text: "" }, context)).toEqual([]);
   });
 
-  it("ignores unrelated error text", () => {
+  it("ignores unrelated error text", async () => {
     const text = "TypeError: Cannot read properties of undefined";
-    expect(shellCommandNotFoundAdapter.detect({ text }, baseContext)).toBe(false);
-    expect(shellCommandNotFoundAdapter.parse({ text }, baseContext)).toEqual([]);
+    expect(await shellCommandNotFoundAdapter.detect({ text }, baseContext)).toBe(false);
+    expect(await shellCommandNotFoundAdapter.parse({ text }, baseContext)).toEqual([]);
   });
 });
