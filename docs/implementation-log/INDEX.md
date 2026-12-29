@@ -1,5 +1,6 @@
 # Implementation Summary Index
 
+- [2026-12-29 - Lockfile Persistence Follow-up](./2026-12-29-lockfile-persistence-followup.md) - Commits the initial pnpm lockfile from CI, freezes subsequent resolution and keeps fork PRs read-only.
 - [2026-12-29 - Milestone 2 Follow-up: Python Parser and Persona Configuration Hardening](./2026-12-29-milestone-2-python-and-persona-hardening.md) - Adds standalone CPython syntax-error detection, exception taxonomy coverage, newline-safe CLI logging and non-destructive persona updates.
 - [2026-12-29 - Milestone 2: Python Diagnostics and Language-Aware Personas](./2026-12-29-milestone-2-python-and-language-personas.md) - CPython traceback/toolchain diagnostics, bounded stdout/stderr analysis, and persistent per-language archetypes/voices for Python, JavaScript/TypeScript, Java and Rust.
 - [2026-12-29 - Milestone 1 Follow-up: CI Corrections and Terminal Observation Mode](./2026-12-29-ci-and-terminal-mode-followup.md) - Fixed dependency build ordering, corrected async adapter tests, made diagnostic observation the default terminal mode, and passed the Node 22/24 Ubuntu/Windows CI matrix.
