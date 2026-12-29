@@ -131,7 +131,7 @@ describe("Python tooling diagnostics", () => {
   it("recognizes pip and uv dependency resolution failures", () => {
     const text = [
       "ERROR: Could not find a version that satisfies the requirement imaginary-lib>=99",
-      "ERROR: No matching distribution found for imaginary-lib>=99",
+      "ERROR: No matching distribution found for another-lib>=2",
       "ResolutionImpossible: conflicting dependencies",
     ].join("\n");
     const events = parsePythonToolDiagnostics(input(text, "pip"), context);
