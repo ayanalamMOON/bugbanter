@@ -308,7 +308,11 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
-  packages/intelligence: {}
+  packages/intelligence:
+    dependencies:
+      '@bugbanter/diagnostic-schema':
+        specifier: workspace:*
+        version: link:../diagnostic-schema
 
   packages/parsers:
     dependencies:
